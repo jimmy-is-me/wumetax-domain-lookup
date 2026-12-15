@@ -2,15 +2,32 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const source=fs.readFileSync('functions/api/domain.js','utf8').replaceAll('export ','');
-function harness(mode='registered') {
+const source=fs.readFileSync('functions/api/domain.js','utf8').replace(/^import .*\n/, '').replaceAll('export ', '');
+function harness(mode='registered', whoisReply) {
+ const socketCalls = [];
+ const writesToWhois = [];
+ const connect = (address) => {
+  socketCalls.push(address);
+  if (!whoisReply) throw new Error('WHOIS unavailable');
+  const body = new TextEncoder().encode(whoisReply);
+  return {
+   closed: Promise.resolve(),
+   close: async () => {},
+   writable: new WritableStream({write: (value) => writesToWhois.push(new TextDecoder().decode(value))}),
+   readable: new ReadableStream({start(controller) {
+    controller.enqueue(body.subarray(0, 22));
+    controller.enqueue(body.subarray(22));
+    controller.close();
+   }})
+  };
+ };
  let rdapStatus;
  const calls=[], stored=new Map(), writes=[];
  const json=(v,status=200)=>new Response(JSON.stringify(v),{status});
  const cache={match:async r=>stored.get(r.url)?.clone(),put:async(r,s)=>{writes.push(r.url);stored.set(r.url,s)},delete:async r=>stored.delete(r.url)};
- const context=vm.createContext({URL,Request,Response,AbortSignal,caches:{default:cache},fetch:async(url,options={})=>{
+ const context=vm.createContext({URL,Request,Response,AbortSignal,TextEncoder,TextDecoder,setTimeout,clearTimeout,connect,caches:{default:cache},fetch:async(url,options={})=>{
   calls.push({url:String(url),options});
-  if(String(url).includes('iana.org')) return json({services:[[['com'],['https://rdap.example/']]]});
+  if(String(url).includes('iana.org')) return json({services:[[['com', 'tw'],['https://rdap.example/']]]});
   if (String(url).includes('rdap.example') && rdapStatus) {
     return new Response('{}', { status: rdapStatus, headers: { 'Retry-After': '60' } });
   }
@@ -22,7 +39,7 @@ function harness(mode='registered') {
   return json({Status:0,Answer:mode==='dns-empty'?[]:[{type:5,data:'alias.example.com.',TTL:900},{type:types[type],data:records[type],TTL:mode==='zero-ttl'?0:300}]});
  }});
  vm.runInContext(source,context);
- return {calls,writes,context,setRdapStatus(status) { rdapStatus = status; },async run(domain='example.com') {
+ return {calls,writes,context,socketCalls,writesToWhois,setRdapStatus(status) { rdapStatus = status; },async run(domain='example.com') {
   const response=await context.onRequest({request:new Request('https://local/api/domain?domain='+encodeURIComponent(domain)),waitUntil:()=>{}});
   return {response,data:await response.json()};
  }};
@@ -66,4 +83,60 @@ test('rate limit uses prior registration data and authoritative 404 clears it', 
  assert.equal((await h.run()).data.registered, false);
  h.setRdapStatus(429);
  assert.equal((await h.run()).data.registered, null);
+});
+
+const twnicReply = [
+ 'Domain Name: erc-group.com.tw',
+ '   Domain Status: ok',
+ '   Registrant:',
+ '      private@example.test',
+ '   Record expires on 2030-04-18 00:00:00 (UTC+8)',
+ '   Record created on 2007-04-09 17:53:08 (UTC+8)',
+ '   Domain servers in listed order:',
+ '      lola.ns.cloudflare.com',
+ '      quentin.ns.cloudflare.com',
+ '   Registration Service Provider: HINET'
+].join('\r\n');
+
+test('cold TWNIC RDAP 429 falls back to official WHOIS and keeps DNS', async () => {
+ const h = harness('registered', twnicReply);
+ h.setRdapStatus(429);
+ const {data} = await h.run('erc-group.com.tw');
+ assert.equal(h.socketCalls.length, 1);
+ assert.equal(h.socketCalls[0].hostname, 'whois.twnic.net.tw');
+ assert.equal(h.socketCalls[0].port, 43);
+ assert.deepEqual(h.writesToWhois, ['erc-group.com.tw\r\n']);
+ assert.equal(data.registered, true);
+ assert.equal(data.source, 'whois');
+ assert.equal(data.rdapCached, false);
+ assert.equal(data.registrar.name, 'HINET');
+ assert.equal(data.dates.expiration, '2030-04-17T16:00:00.000Z');
+ assert.deepEqual(data.raw.nameservers, ['lola.ns.cloudflare.com', 'quentin.ns.cloudflare.com']);
+ assert.deepEqual(data.dns.NS, ['new.ns.cloudflare.com']);
+ assert.doesNotMatch(JSON.stringify(data), /private@example\.test/);
+});
+
+test('WHOIS provides registry nameservers if DNS has no NS', async () => {
+ const h = harness('dns-empty', twnicReply);
+ h.setRdapStatus(503);
+ const {data} = await h.run('erc-group.com.tw');
+ assert.equal(data.nameserverSource, 'whois');
+ assert.deepEqual(data.nameservers, ['lola.ns.cloudflare.com', 'quentin.ns.cloudflare.com']);
+});
+
+test('WHOIS refuses a mismatched domain or rate limit reply', async () => {
+ for (const reply of [twnicReply.replace('erc-group.com.tw', 'other.com.tw'), '% Query rate limit exceeded']) {
+  const h = harness('registered', reply);
+  h.setRdapStatus(429);
+  assert.equal((await h.run('erc-group.com.tw')).data.registered, null);
+ }
+});
+
+test('WHOIS is skipped for authoritative 404 and non-Taiwan domains', async () => {
+ const h = harness('registered', twnicReply);
+ h.setRdapStatus(404);
+ assert.equal((await h.run('erc-group.com.tw')).data.registered, false);
+ h.setRdapStatus(429);
+ assert.equal((await h.run('example.com')).data.registered, null);
+ assert.equal(h.socketCalls.length, 0);
 });

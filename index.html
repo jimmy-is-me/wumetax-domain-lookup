@@ -129,7 +129,7 @@
               <div class="metric-list">
                 <div class="metric-row"><span>DNSSEC</span><strong id="dnssec">—</strong></div>
                 <div class="metric-row"><span>Cloudflare DNS</span><strong id="cloudflareDns">—</strong></div>
-                <div class="metric-row"><span>RDAP 來源</span><strong id="rdapHost">—</strong></div>
+                <div class="metric-row"><span id="registrySourceLabel">RDAP 來源</span><strong id="rdapHost">—</strong></div>
               </div>
             </article>
           </div>
@@ -160,7 +160,7 @@
       </div>
 
       <details class="raw-details">
-        <summary>查看原始 RDAP 資料</summary>
+        <summary id="rawSummary">查看原始 RDAP 資料</summary>
         <div class="raw-toolbar"><button id="copyRaw" class="mini-button" type="button">複製 JSON</button></div>
         <pre id="rawJson"></pre>
       </details>

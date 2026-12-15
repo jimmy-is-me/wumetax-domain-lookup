@@ -31,12 +31,12 @@
     return text.replace(/^www\./i, '').replace(/\.$/, '').toLowerCase();
   }
 
-  function formatDate(value) {
+  function formatDate(value, timeZone) {
     if (!value) return '未提供';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
     return new Intl.DateTimeFormat('zh-TW', {
-      year: 'numeric', month: '2-digit', day: '2-digit'
+      year: 'numeric', month: '2-digit', day: '2-digit', timeZone
     }).format(date);
   }
 
@@ -282,6 +282,7 @@
     const panel = $('#statusPanel');
     panel.classList.remove('available', 'unknown');
 
+    const isWhois = data.source === 'whois';
     const hasRegistration = data.registered === true;
     const hasDns = Boolean(data.dns);
     registeredContent.hidden = !hasRegistration && !hasDns;
@@ -295,7 +296,9 @@
       setText('#statusBadge', '已註冊');
       setText('#statusTitle', '此網域已有註冊紀錄');
       setText('#statusDescription', '以下資訊由 Registry / Registrar 的 RDAP 資料與公開 DNS 記錄整理。');
-      if (data.rdapCached) {
+      if (isWhois) {
+        setText('#statusDescription', 'RDAP 暫時無法取得資料，註冊資訊由 TWNIC 官方 WHOIS 提供。');
+      } else if (data.rdapCached) {
         const cachedAt = new Date(data.rdapCheckedAt).toLocaleString('zh-TW', { hour12: false });
         setText('#statusDescription', `註冊局暫時限制查詢。註冊資料沿用 ${cachedAt} 的結果，DNS 已重新查詢。`);
       }
@@ -313,18 +316,20 @@
 
     setText('#registrar', data.registrar?.name || '未提供');
     setText('#registrarId', data.registrar?.ianaId ? `IANA ID ${data.registrar.ianaId}` : '未提供 IANA Registrar ID');
-    setText('#registeredAt', formatDate(data.dates?.registration));
+    setText('#registeredAt', formatDate(data.dates?.registration, isWhois ? 'Asia/Taipei' : undefined));
     setText('#domainAge', relativeDays(data.dates?.registration, 'age'));
-    setText('#expiresAt', formatDate(data.dates?.expiration));
+    setText('#expiresAt', formatDate(data.dates?.expiration, isWhois ? 'Asia/Taipei' : undefined));
     setText('#expiryHint', relativeDays(data.dates?.expiration));
     setText('#updatedAt', formatDate(data.dates?.updated));
     setText('#dnssec', data.dnssec === true ? '已簽署' : data.dnssec === false ? '未簽署 / 未提供' : '未提供');
     setText('#cloudflareDns', data.cloudflareDns ? '是' : '否 / 無法判斷');
-    setText('#rdapHost', data.rdapHost || '未提供');
+    setText('#registrySourceLabel', isWhois ? 'WHOIS 來源' : 'RDAP 來源');
+    setText('#rdapHost', data.whoisHost || data.rdapHost || '未提供');
+    setText('#rawSummary', isWhois ? '查看 WHOIS 註冊資料' : '查看原始 RDAP 資料');
 
     renderNameservers(data.nameservers || []);
     renderNameservers(data.rdapNameservers || [], '#rdapNameserverList');
-    setText('#nameserverSource', data.nameserverSource === 'dns' ? '本次 DNS NS 解析 · Cloudflare Resolver' : data.nameserverSource === 'rdap' ? 'RDAP 註冊資料（DNS 未取得 NS，使用備援）' : '本次 DNS 查詢未取得 NS 記錄');
+    setText('#nameserverSource', data.nameserverSource === 'dns' ? '本次 DNS NS 解析 · Cloudflare Resolver' : data.nameserverSource === 'rdap' || data.nameserverSource === 'whois' ? `${data.nameserverSource.toUpperCase()} 註冊資料（DNS 未取得 NS，使用備援）` : '本次 DNS 查詢未取得 NS 記錄');
     const checkedAt = data.checkedAt ? new Date(data.checkedAt).toLocaleString('zh-TW', { hour12: false }) : '未提供';
     setText('#nameserverFreshness', '查詢時間：' + checkedAt + (Number.isFinite(data.nameserverTtl) ? ' · DNS TTL：' + data.nameserverTtl + ' 秒。' : '。') + ' 每次重新向上游查詢；DNS 解析器仍可能保留 TTL 內的快取。');
     const difference = $('#nameserverDifference');

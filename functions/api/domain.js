@@ -1,3 +1,5 @@
+import { connect } from 'cloudflare:sockets';
+
 const IANA_BOOTSTRAP = 'https://data.iana.org/rdap/dns.json';
 const DNS_ENDPOINT = 'https://cloudflare-dns.com/dns-query';
 const GOOGLE_DNS_JSON = 'https://dns.google/resolve';
@@ -279,7 +281,7 @@ async function queryRdap(domain, base, context) {
   return { found: true, url, status: response.status, ...snapshot };
 }
 
-async function lookupRegistry(domain, context) {
+async function lookupRdap(domain, context) {
   try {
     const base = await getRdapBase(domain);
     if (!base) return { found: null, message: 'IANA 目前沒有提供此網域後綴的 RDAP 服務。' };
@@ -287,6 +289,82 @@ async function lookupRegistry(domain, context) {
   } catch {
     return { found: null, message: '暫時無法連線至註冊局 RDAP，請稍後再試。' };
   }
+}
+
+const TWNIC_WHOIS = 'whois.twnic.net.tw';
+
+function parseWhoisDate(value) {
+  const match = value?.match(/^(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}:\d{2}))?(?:\s+\(UTC\+0?8(?::00)?\))?$/);
+  if (!match) return null;
+  const timestamp = Date.parse(match[1] + 'T' + (match[2] || '00:00:00') + '+08:00');
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+}
+
+function parseTwnicWhois(text, domain) {
+  const field = (label) => text.match(new RegExp('^[ \\t]*' + label + '[ \\t]*([^\\r\\n]+)', 'im'))?.[1].trim();
+  if (/^[ \t]*(?:%\s*)?(?:query rate limit|rate limit|quota exceeded|too many (?:requests|queries))/im.test(text)) return null;
+  if (field('Domain Name:')?.toLowerCase() !== domain) return null;
+  const registrar = field('Registration Service Provider:') || null;
+  const registration = parseWhoisDate(field('Record created on'));
+  const expiration = parseWhoisDate(field('Record expires on'));
+  if (!registrar && !registration && !expiration) return null;
+
+  const nameserverBlock = text.match(/^[ \t]*Domain servers in listed order:[ \t]*\r?\n((?:[ \t]+[a-z0-9.-]+[ \t]*\r?\n?)+)/im)?.[1] || '';
+  const nameservers = [...new Set(nameserverBlock.trim().toLowerCase().split(/\s+/)
+    .map((name) => name.replace(/\.$/, '')).filter(validDomain))];
+  const statuses = [...text.matchAll(/^[ \t]*Domain Status:[ \t]*([^\s\r\n]+)/gim)].map((match) => match[1]);
+  return { registrar, registration, expiration, nameservers, statuses };
+}
+
+async function readWhois(socket, domain) {
+  const writer = socket.writable.getWriter();
+  try {
+    await writer.write(new TextEncoder().encode(domain + '\r\n'));
+  } finally {
+    writer.releaseLock();
+  }
+
+  const reader = socket.readable.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let bytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      bytes += value.byteLength;
+      if (bytes > 32768) throw new Error('WHOIS response exceeded size limit');
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function queryTwnicWhois(domain) {
+  let socket;
+  let timer;
+  try {
+    socket = connect({ hostname: TWNIC_WHOIS, port: 43 });
+    socket.closed.catch(() => {});
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('WHOIS request timed out')), 3500);
+    });
+    const text = await Promise.race([readWhois(socket, domain), deadline]);
+    return parseTwnicWhois(text, domain);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    socket?.close().catch(() => {});
+  }
+}
+
+async function lookupRegistry(domain, context) {
+  const rdap = await lookupRdap(domain, context);
+  if (rdap.found !== null || !domain.endsWith('.tw')) return rdap;
+  const whois = await queryTwnicWhois(domain);
+  return whois ? { ...rdap, found: true, whois } : rdap;
 }
 
 export async function onRequestGet(context) {
@@ -301,14 +379,16 @@ export async function onRequestGet(context) {
     getDns(domain),
     getPropagation(domain)
   ]);
-  const raw = result.found === true ? result.raw : null;
+  const whois = result.whois;
+  const raw = result.found === true && !whois ? result.raw : null;
   const rdapNameservers = (raw?.nameservers || [])
     .map((item) => item.ldhName || item.unicodeName)
     .filter(Boolean)
     .map((name) => name.replace(/\.$/, '').toLowerCase());
   const dns = dnsResult.records;
-  const nameservers = dns.NS.length ? dns.NS.map((ns) => ns.toLowerCase()) : rdapNameservers;
-  const nameserverSource = dns.NS.length ? 'dns' : rdapNameservers.length ? 'rdap' : null;
+  const registryNameservers = whois?.nameservers ?? rdapNameservers;
+  const nameservers = dns.NS.length ? dns.NS.map((ns) => ns.toLowerCase()) : registryNameservers;
+  const nameserverSource = dns.NS.length ? 'dns' : registryNameservers.length ? (whois ? 'whois' : 'rdap') : null;
   const nameserverMismatch = dns.NS.length > 0 && rdapNameservers.length > 0 &&
     JSON.stringify([...new Set(nameservers)].sort()) !== JSON.stringify([...new Set(rdapNameservers)].sort());
   const rateLimited = result.status === 429;
@@ -326,26 +406,27 @@ export async function onRequestGet(context) {
     registered: result.found,
     domain,
     unicodeName: raw?.unicodeName || null,
-    source: 'rdap',
+    source: whois ? 'whois' : 'rdap',
+    whoisHost: whois ? TWNIC_WHOIS : null,
     rdapHost: result.url ? new URL(result.url).hostname : null,
     rdapStatus: result.status ?? null,
-    rdapCached: rateLimited && result.found === true,
+    rdapCached: rateLimited && Boolean(raw),
     rdapCheckedAt: result.rdapCheckedAt ?? null,
     retryAfter: result.retryAfter ?? null,
     message: result.found === null ? message : undefined,
-    registrar: raw ? extractRegistrar(raw) : { name: null, ianaId: null },
+    registrar: raw ? extractRegistrar(raw) : { name: whois?.registrar ?? null, ianaId: null },
     dates: {
-      registration: findEvent(raw?.events, ['registration']),
-      expiration: findEvent(raw?.events, ['expiration']),
+      registration: whois?.registration ?? findEvent(raw?.events, ['registration']),
+      expiration: whois?.expiration ?? findEvent(raw?.events, ['expiration']),
       updated: findEvent(raw?.events, ['last changed', 'last update of rdap database'])
     },
     nameservers,
-    statuses: normalizeStatuses(raw?.status || []),
+    statuses: normalizeStatuses(whois?.statuses ?? raw?.status ?? []),
     dnssec: typeof raw?.secureDNS?.delegationSigned === 'boolean' ? raw.secureDNS.delegationSigned : null,
     cloudflareDns: cloudflareDns(nameservers),
     dns,
     propagation,
-    raw: result.raw || (result.status ? { status: result.status } : null)
+    raw: whois || result.raw || (result.status ? { status: result.status } : null)
   });
 }
 

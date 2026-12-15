@@ -6,7 +6,7 @@ WUMETAX 的網域 WHOIS / RDAP 查詢工具，設計給 Cloudflare Pages 部署�
 
 - 前台：純 HTML / CSS / JavaScript
 - 後端：Cloudflare Pages Functions
-- 網域資料：IANA RDAP Bootstrap → 對應 Registry RDAP
+- 網域資料：IANA RDAP Bootstrap → 對應 Registry RDAP。`.tw` 即時 RDAP 與備援資料皆無法確認時，Pages Function 會向 TWNIC 官方 WHOIS（TCP 43）查詢，僅回傳註冊商、日期、名稱伺服器與網域狀態。
 - DNS：Cloudflare DNS over HTTPS
 - 快取：IANA RDAP 服務對照表快取一天。成功的 RDAP 註冊資料保留 15 分鐘，只在上游回傳 HTTP 429 時作為備援。RDAP / DNS 上游請求使用 no-store
 - 靜態資源不觸發 Function：透過 `_routes.json` 僅讓 `/api/*` 進入 Pages Functions
