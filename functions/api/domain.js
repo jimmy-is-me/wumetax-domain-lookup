@@ -239,8 +239,14 @@ function cloudflareDns(nameservers = []) {
   return nameservers.some((ns) => /\.ns\.cloudflare\.com$/i.test(ns));
 }
 
-async function queryRdap(domain, base) {
+const RDAP_BACKUP_TTL = 900;
+
+async function queryRdap(domain, base, context) {
   const url = rdapUrl(base, domain);
+  const cache = caches.default;
+  const cacheUrl = new URL('/api/domain/rdap-backup', context.request.url);
+  cacheUrl.searchParams.set('source', url);
+  const key = new Request(cacheUrl);
   const response = await fetch(url, {
     headers: {
       'accept': 'application/rdap+json, application/json;q=0.9',
@@ -248,123 +254,99 @@ async function queryRdap(domain, base) {
       'user-agent': 'WUMETAX-Domain-Lookup/1.0 (+https://wumetax.com/)'
     },
     redirect: 'follow',
+    signal: AbortSignal.timeout(4500),
     cache: 'no-store'
   });
-  if (response.status === 404) return { found: false, raw: null, url, status: 404 };
+  if (response.status === 404) {
+    context.waitUntil(cache.delete(key).catch(() => {}));
+    return { found: false, url, status: 404, raw: { status: 404 } };
+  }
   const text = await response.text();
   let raw = null;
   try { raw = text ? JSON.parse(text) : null; } catch {}
-  if (!response.ok) return { found: null, raw, url, status: response.status };
-  return { found: true, raw, url, status: response.status };
+  const retryAfter = response.headers.get('Retry-After');
+  if (response.status === 429) {
+    const backup = await cache.match(key).then((entry) => entry?.json()).catch(() => null);
+    if (backup) return { found: true, url, status: 429, retryAfter, ...backup };
+  }
+  if (!response.ok || !raw || typeof raw.ldhName !== 'string' || raw.ldhName.toLowerCase() !== domain) {
+    return { found: null, raw, url, status: response.status, retryAfter };
+  }
+  const snapshot = { raw, rdapCheckedAt: new Date().toISOString() };
+  context.waitUntil(cache.put(key, new Response(JSON.stringify(snapshot), {
+    headers: { 'Cache-Control': `public, max-age=${RDAP_BACKUP_TTL}`, 'Content-Type': 'application/json' }
+  })).catch(() => {}));
+  return { found: true, url, status: response.status, ...snapshot };
+}
+
+async function lookupRegistry(domain, context) {
+  try {
+    const base = await getRdapBase(domain);
+    if (!base) return { found: null, message: 'IANA 目前沒有提供此網域後綴的 RDAP 服務。' };
+    return await queryRdap(domain, base, context);
+  } catch {
+    return { found: null, message: '暫時無法連線至註冊局 RDAP，請稍後再試。' };
+  }
 }
 
 export async function onRequestGet(context) {
   const requestUrl = new URL(context.request.url);
   const domain = normalizeDomain(requestUrl.searchParams.get('domain'));
-
   if (!validDomain(domain)) {
     return json({ registered: null, domain, message: '請輸入有效的完整網域，例如 wumetax.com。' }, 400);
   }
 
-  try {
-    const base = await getRdapBase(domain);
-    if (!base) {
-      const payload = {
-        registered: null,
-        domain,
-        source: 'rdap',
-        message: 'IANA RDAP Bootstrap 目前沒有提供此頂級網域的 RDAP 服務。'
-      };
-      return json(payload, 200);
-    }
+  const [result, dnsResult, propagation] = await Promise.all([
+    lookupRegistry(domain, context),
+    getDns(domain),
+    getPropagation(domain)
+  ]);
+  const raw = result.found === true ? result.raw : null;
+  const rdapNameservers = (raw?.nameservers || [])
+    .map((item) => item.ldhName || item.unicodeName)
+    .filter(Boolean)
+    .map((name) => name.replace(/\.$/, '').toLowerCase());
+  const dns = dnsResult.records;
+  const nameservers = dns.NS.length ? dns.NS.map((ns) => ns.toLowerCase()) : rdapNameservers;
+  const nameserverSource = dns.NS.length ? 'dns' : rdapNameservers.length ? 'rdap' : null;
+  const nameserverMismatch = dns.NS.length > 0 && rdapNameservers.length > 0 &&
+    JSON.stringify([...new Set(nameservers)].sort()) !== JSON.stringify([...new Set(rdapNameservers)].sort());
+  const rateLimited = result.status === 429;
+  const message = result.message || (rateLimited
+    ? '註冊局 RDAP 暫時限制查詢（HTTP 429），請稍後再試。'
+    : `註冊局 RDAP 暫時無法提供有效的註冊資料（HTTP ${result.status}）。`);
 
-    const result = await queryRdap(domain, base);
-    const rdapHost = new URL(result.url).hostname;
-
-    if (result.found === false) {
-      const payload = {
-        registered: false,
-        domain,
-        source: 'rdap',
-        rdapHost,
-        registrar: { name: null, ianaId: null },
-        dates: { registration: null, expiration: null, updated: null },
-        nameservers: [],
-        statuses: [],
-        dnssec: null,
-        cloudflareDns: false,
-        dns: { A: [], AAAA: [], MX: [], NS: [] },
-        propagation: [],
-        raw: { status: 404, note: 'Authoritative RDAP returned 404.' }
-      };
-      return json(payload);
-    }
-
-    if (result.found !== true || !result.raw) {
-      const payload = {
-        registered: null,
-        domain,
-        source: 'rdap',
-        rdapHost,
-        message: `Registry RDAP 暫時無法完成查詢（HTTP ${result.status}）。`,
-        raw: result.raw || { status: result.status }
-      };
-      return json(payload, 200);
-    }
-
-    const raw = result.raw;
-    const rdapNameservers = (raw.nameservers || [])
-      .map((item) => item.ldhName || item.unicodeName)
-      .filter(Boolean)
-      .map((name) => name.replace(/\.$/, '').toLowerCase());
-    const [dnsResult, propagation] = await Promise.all([
-      getDns(domain),
-      getPropagation(domain)
-    ]);
-    const dns = dnsResult.records;
-    // DNS and RDAP have different update schedules. Never silently label a
-    // registry fallback as a live DNS result.
-    const nameservers = dns.NS.length ? dns.NS.map((ns) => ns.toLowerCase()) : rdapNameservers;
-    const nameserverSource = dns.NS.length ? 'dns' : 'rdap';
-    const nameserverMismatch = dns.NS.length > 0 && rdapNameservers.length > 0 &&
-      JSON.stringify([...new Set(nameservers)].sort()) !== JSON.stringify([...new Set(rdapNameservers)].sort());
-    const payload = {
-      checkedAt: new Date().toISOString(),
-      nameserverSource,
-      nameserverTtl: nameserverSource === 'dns' ? dnsResult.ns.ttl : null,
-      nameserverDnsOk: dnsResult.ns.ok,
-      nameserverMismatch,
-      rdapNameservers,
-      registered: true,
-      domain: raw.ldhName?.toLowerCase() || domain,
-      unicodeName: raw.unicodeName || null,
-      source: 'rdap',
-      rdapHost,
-      registrar: extractRegistrar(raw),
-      dates: {
-        registration: findEvent(raw.events, ['registration']),
-        expiration: findEvent(raw.events, ['expiration']),
-        updated: findEvent(raw.events, ['last changed', 'last update of rdap database'])
-      },
-      nameservers,
-      statuses: normalizeStatuses(raw.status || []),
-      dnssec: typeof raw.secureDNS?.delegationSigned === 'boolean' ? raw.secureDNS.delegationSigned : null,
-      cloudflareDns: cloudflareDns(nameservers.length ? nameservers : dns.NS),
-      dns,
-      propagation,
-      raw
-    };
-
-    return json(payload);
-  } catch (error) {
-    return json({
-      registered: null,
-      domain,
-      source: 'rdap',
-      message: '查詢服務暫時無法連線至 Registry，請稍後再試。',
-      detail: error instanceof Error ? error.message : 'Unknown error'
-    }, 502);
-  }
+  return json({
+    checkedAt: new Date().toISOString(),
+    nameserverSource,
+    nameserverTtl: nameserverSource === 'dns' ? dnsResult.ns.ttl : null,
+    nameserverDnsOk: dnsResult.ns.ok,
+    nameserverMismatch,
+    rdapNameservers,
+    registered: result.found,
+    domain,
+    unicodeName: raw?.unicodeName || null,
+    source: 'rdap',
+    rdapHost: result.url ? new URL(result.url).hostname : null,
+    rdapStatus: result.status ?? null,
+    rdapCached: rateLimited && result.found === true,
+    rdapCheckedAt: result.rdapCheckedAt ?? null,
+    retryAfter: result.retryAfter ?? null,
+    message: result.found === null ? message : undefined,
+    registrar: raw ? extractRegistrar(raw) : { name: null, ianaId: null },
+    dates: {
+      registration: findEvent(raw?.events, ['registration']),
+      expiration: findEvent(raw?.events, ['expiration']),
+      updated: findEvent(raw?.events, ['last changed', 'last update of rdap database'])
+    },
+    nameservers,
+    statuses: normalizeStatuses(raw?.status || []),
+    dnssec: typeof raw?.secureDNS?.delegationSigned === 'boolean' ? raw.secureDNS.delegationSigned : null,
+    cloudflareDns: cloudflareDns(nameservers),
+    dns,
+    propagation,
+    raw: result.raw || (result.status ? { status: result.status } : null)
+  });
 }
 
 export function onRequest(context) {

@@ -99,57 +99,61 @@
           </div>
           <h3 id="statusTitle">—</h3>
           <p id="statusDescription">—</p>
+          <a id="twnicWhois" href="https://whois.twnic.tw/" target="_blank" rel="noopener" hidden>前往 TWNIC 官方 WHOIS 查詢 ↗</a>
         </div>
       </article>
 
       <div id="registeredContent">
-        <div class="info-grid stagger-grid">
+        <div id="registrationDetails" class="info-grid stagger-grid">
           <article class="info-card"><span class="info-label">註冊商 Registrar</span><strong id="registrar">—</strong><small id="registrarId">—</small></article>
           <article class="info-card"><span class="info-label">建立日期</span><strong id="registeredAt">—</strong><small id="domainAge">—</small></article>
           <article class="info-card"><span class="info-label">到期日期</span><strong id="expiresAt">—</strong><small id="expiryHint">—</small></article>
           <article class="info-card"><span class="info-label">最後更新</span><strong id="updatedAt">—</strong><small>Registry / Registrar 提供</small></article>
         </div>
 
-        <div class="detail-grid">
-          <article class="detail-card">
-            <div class="card-heading">
-              <div><span class="section-kicker">NAMESERVER</span><h3>網域名稱伺服器</h3><p id="nameserverSource">DNS NS 解析結果</p></div>
-              <button id="copyNs" class="mini-button" type="button">全部複製</button>
-            </div>
-            <div id="nameserverList" class="list-stack"></div>
-            <p id="nameserverFreshness" class="data-note"></p>
-            <p id="nameserverDifference" class="data-notice" hidden></p>
-            <details class="registry-ns"><summary>比對 RDAP 註冊名稱伺服器</summary><div id="rdapNameserverList" class="list-stack"></div></details>
+        <div id="dnsDetails">
+          <div class="detail-grid">
+            <article class="detail-card">
+              <div class="card-heading">
+                <div><span class="section-kicker">NAMESERVER</span><h3>網域名稱伺服器</h3><p id="nameserverSource">DNS NS 解析結果</p></div>
+                <button id="copyNs" class="mini-button" type="button">全部複製</button>
+              </div>
+              <div id="nameserverList" class="list-stack"></div>
+              <p id="nameserverFreshness" class="data-note"></p>
+              <p id="nameserverDifference" class="data-notice" hidden></p>
+              <details class="registry-ns"><summary>比對 RDAP 註冊名稱伺服器</summary><div id="rdapNameserverList" class="list-stack"></div></details>
+            </article>
+
+            <article class="detail-card">
+              <div class="card-heading"><div><span class="section-kicker">SECURITY</span><h3>DNS 與安全狀態</h3></div></div>
+              <div class="metric-list">
+                <div class="metric-row"><span>DNSSEC</span><strong id="dnssec">—</strong></div>
+                <div class="metric-row"><span>Cloudflare DNS</span><strong id="cloudflareDns">—</strong></div>
+                <div class="metric-row"><span>RDAP 來源</span><strong id="rdapHost">—</strong></div>
+              </div>
+            </article>
+          </div>
+
+          <article class="detail-card dns-card">
+            <div class="card-heading"><div><span class="section-kicker">DNS RECORDS</span><h3>常用 DNS 記錄</h3><p>方便快速確認網站、郵件與 Nameserver 指向。</p></div></div>
+            <div id="dnsRecords" class="dns-records"></div>
           </article>
 
-          <article class="detail-card">
-            <div class="card-heading"><div><span class="section-kicker">SECURITY</span><h3>DNS 與安全狀態</h3></div></div>
-            <div class="metric-list">
-              <div class="metric-row"><span>DNSSEC</span><strong id="dnssec">—</strong></div>
-              <div class="metric-row"><span>Cloudflare DNS</span><strong id="cloudflareDns">—</strong></div>
-              <div class="metric-row"><span>RDAP 來源</span><strong id="rdapHost">—</strong></div>
+          <article class="detail-card propagation-card">
+            <div class="card-heading">
+              <div>
+                <span class="section-kicker">DNS PROPAGATION</span>
+                <h3>DNS 區域解析狀態</h3>
+                <p>快速查看台灣、美國、日本、新加坡的公開 DNS 解析結果。不同地區若顯示不同 IP，可能是 DNS 尚在更新，也可能是 CDN 的正常區域分流。</p>
+              </div>
             </div>
+            <div id="propagationGrid" class="propagation-grid"></div>
+            <p class="propagation-note">區域結果透過 Google Public DNS + EDNS Client Subnet 模擬，作為快速比對參考，並非實體測點。</p>
           </article>
+
         </div>
 
-        <article class="detail-card dns-card">
-          <div class="card-heading"><div><span class="section-kicker">DNS RECORDS</span><h3>常用 DNS 記錄</h3><p>方便快速確認網站、郵件與 Nameserver 指向。</p></div></div>
-          <div id="dnsRecords" class="dns-records"></div>
-        </article>
-
-        <article class="detail-card propagation-card">
-          <div class="card-heading">
-            <div>
-              <span class="section-kicker">DNS PROPAGATION</span>
-              <h3>DNS 區域解析狀態</h3>
-              <p>快速查看台灣、美國、日本、新加坡的公開 DNS 解析結果。不同地區若顯示不同 IP，可能是 DNS 尚在更新，也可能是 CDN 的正常區域分流。</p>
-            </div>
-          </div>
-          <div id="propagationGrid" class="propagation-grid"></div>
-          <p class="propagation-note">區域結果透過 Google Public DNS + EDNS Client Subnet 模擬，作為快速比對參考，並非實體測點。</p>
-        </article>
-
-        <article class="detail-card">
+        <article id="registrationStatuses" class="detail-card">
           <div class="card-heading"><div><span class="section-kicker">DOMAIN STATUS</span><h3>網域狀態</h3></div></div>
           <div id="statusList" class="status-list"></div>
         </article>

@@ -20,6 +20,16 @@ const base=process.env.TEST_URL || 'http://127.0.0.1:4173';
  for(const width of [1440,768,390,320]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`result overflow ${width}`);await page.screenshot({path:`tests/result-${width}.png`,fullPage:true});}
  await page.locator('#clearHistory').click();assert.equal(await page.locator('.history-item').count(),0);
  for(const registered of [false,null]){await page.route('**/api/domain?*',r=>r.fulfill({json:{domain:'example.com',registered}}));await page.locator('#lookupButton').click();await page.waitForFunction(v=>document.querySelector('#statusPanel').classList.contains(v),registered===false?'available':'unknown');assert(await page.locator('#registeredContent').isHidden());}
+ await page.route('**/api/domain?*', r => r.fulfill({ json: {
+  ...payload, domain: 'example.com.tw', registered: null, rdapStatus: 429,
+  rdapNameservers: [], nameserverMismatch: false, message: 'RDAP 查詢受限（HTTP 429）'
+ } }));
+ await page.locator('#lookupButton').click();
+ await page.locator('#twnicWhois').waitFor({state:'visible'});
+ assert(await page.locator('#registrationDetails').isHidden());
+ assert(await page.locator('#dnsRecords').isVisible());
+ assert.match(await page.locator('#statusDescription').textContent(), /429/);
+
  await page.route('**/api/domain?*',r=>r.fulfill({status:502,json:{registered:null,message:'服務暫時無法連線'}}));await page.locator('#lookupButton').click();await page.locator('.message-box.error').waitFor();assert(await page.locator('#resultSection').isHidden());
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.button-loader').evaluate(el=>getComputedStyle(el).animationName),'none');
  await page.goto(base);await page.evaluate(()=>localStorage.setItem('wumetax_domain_lookup_history_v1','{}'));await page.reload();assert.equal(await page.locator('.history-item').count(),0);

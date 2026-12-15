@@ -282,23 +282,33 @@
     const panel = $('#statusPanel');
     panel.classList.remove('available', 'unknown');
 
-    if (data.registered === true) {
+    const hasRegistration = data.registered === true;
+    const hasDns = Boolean(data.dns);
+    registeredContent.hidden = !hasRegistration && !hasDns;
+    $('#registrationDetails').hidden = !hasRegistration;
+    $('#registrationStatuses').hidden = !hasRegistration;
+    $('#dnsDetails').hidden = !hasDns;
+    $('#twnicWhois').hidden = !domain.endsWith('.tw') || (data.registered !== null && !data.rdapCached);
+    $('.registry-ns').hidden = !data.rdapNameservers?.length;
+
+    if (hasRegistration) {
       setText('#statusBadge', '已註冊');
       setText('#statusTitle', '此網域已有註冊紀錄');
       setText('#statusDescription', '以下資訊由 Registry / Registrar 的 RDAP 資料與公開 DNS 記錄整理。');
-      registeredContent.hidden = false;
+      if (data.rdapCached) {
+        const cachedAt = new Date(data.rdapCheckedAt).toLocaleString('zh-TW', { hour12: false });
+        setText('#statusDescription', `註冊局暫時限制查詢。註冊資料沿用 ${cachedAt} 的結果，DNS 已重新查詢。`);
+      }
     } else if (data.registered === false) {
       panel.classList.add('available');
       setText('#statusBadge', '查無註冊');
       setText('#statusTitle', '目前查無此網域的註冊紀錄');
       setText('#statusDescription', '此結果通常代表網域可能尚未註冊；是否能實際購買仍需以網域註冊商的即時結果為準。');
-      registeredContent.hidden = true;
     } else {
       panel.classList.add('unknown');
       setText('#statusBadge', '無法確認');
       setText('#statusTitle', '目前無法確認註冊狀態');
       setText('#statusDescription', data.message || 'Registry 暫時無法回應，請稍後再試。');
-      registeredContent.hidden = true;
     }
 
     setText('#registrar', data.registrar?.name || '未提供');
@@ -314,7 +324,7 @@
 
     renderNameservers(data.nameservers || []);
     renderNameservers(data.rdapNameservers || [], '#rdapNameserverList');
-    setText('#nameserverSource', data.nameserverSource === 'dns' ? '本次 DNS NS 解析 · Cloudflare Resolver' : 'RDAP 註冊資料（DNS 未取得 NS，使用備援）');
+    setText('#nameserverSource', data.nameserverSource === 'dns' ? '本次 DNS NS 解析 · Cloudflare Resolver' : data.nameserverSource === 'rdap' ? 'RDAP 註冊資料（DNS 未取得 NS，使用備援）' : '本次 DNS 查詢未取得 NS 記錄');
     const checkedAt = data.checkedAt ? new Date(data.checkedAt).toLocaleString('zh-TW', { hour12: false }) : '未提供';
     setText('#nameserverFreshness', '查詢時間：' + checkedAt + (Number.isFinite(data.nameserverTtl) ? ' · DNS TTL：' + data.nameserverTtl + ' 秒。' : '。') + ' 每次重新向上游查詢；DNS 解析器仍可能保留 TTL 內的快取。');
     const difference = $('#nameserverDifference');
@@ -323,7 +333,7 @@
     renderStatuses(data.statuses || []);
     renderDns(data.dns || {});
     renderPropagation(data.propagation || []);
-    setText('#rawJson', JSON.stringify(data.raw || data, null, 2));
+    setText('#rawJson', JSON.stringify(data.raw || {}, null, 2));
 
     const url = new URL(window.location.href);
     url.search = '';

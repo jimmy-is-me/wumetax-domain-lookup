@@ -8,7 +8,7 @@ WUMETAX 的網域 WHOIS / RDAP 查詢工具，設計給 Cloudflare Pages 部署�
 - 後端：Cloudflare Pages Functions
 - 網域資料：IANA RDAP Bootstrap → 對應 Registry RDAP
 - DNS：Cloudflare DNS over HTTPS
-- 快取：只快取 IANA RDAP 服務對照表；網域查詢結果不寫入本站快取，RDAP / DNS 上游請求使用 no-store
+- 快取：IANA RDAP 服務對照表快取一天。成功的 RDAP 註冊資料保留 15 分鐘，只在上游回傳 HTTP 429 時作為備援。RDAP / DNS 上游請求使用 no-store
 - 靜態資源不觸發 Function：透過 `_routes.json` 僅讓 `/api/*` 進入 Pages Functions
 
 ## 功能
@@ -86,7 +86,7 @@ Pages 仍使用 Git integration、Framework None、根目錄輸出與空白 Buil
 
 ## 名稱伺服器資料來源與更新
 
-- 每次查詢與「重新查詢」都重新向 Registry RDAP、Cloudflare DNS over HTTPS 與 Google 區域 DNS 發出請求，前端與 API 使用 `no-store`，不再讀寫舊的整份結果快取。IANA 服務對照表仍快取一天，它不是網域註冊資料。
+- 每次查詢與「重新查詢」都重新向 Registry RDAP、Cloudflare DNS over HTTPS 與 Google 區域 DNS 發出請求，前端與 API 使用 `no-store`，DNS 即時結果不使用整份結果快取。遇到 RDAP 429 時，若有備援資料，介面會標出註冊資料的原始查詢時間。沒有備援時仍顯示本次 DNS 資料，並提供 .tw 的官方 WHOIS 查詢入口。
 - `nameservers` 優先採用本次 DNS NS 回覆，`rdapNameservers` 另外保留 Registry 的資料，可在介面展開比對。兩者不同會顯示提示。
 - 新增 `nameserverSource`、`nameserverTtl`、`nameserverDnsOk`、`nameserverMismatch`、`checkedAt`；原本的 RDAP、日期、DNS、四區解析與原始 JSON 欄位保留。
 - DNS 未取得 NS 時會以 RDAP 備援，介面明確標示，複製功能使用畫面上的同一組名稱伺服器。
