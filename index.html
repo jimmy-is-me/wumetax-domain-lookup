@@ -15,32 +15,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/css/styles.css" />
+<link rel="stylesheet" href="/wu-lab.css?v=1">
 </head>
-<body>
+<body class="wu-page ">
   <a class="skip-link" href="#domainInput">跳至網域查詢</a>
 
-  <header class="site-header">
-    <div class="shell header-inner">
-      <a class="brand" href="https://wumetax.com/" target="_blank" rel="noopener" aria-label="WUMETAX 官方網站">
-        <img class="brand-logo" src="/assets/images/wumetax-logo.webp" alt="WUMETAX Logo" />
-        <span class="brand-copy">
-          <strong>WUMETAX DOMAIN <span class="lab-badge">LAB</span></strong>
-          <small>網域與 DNS 查詢工作站</small>
-        </span>
-      </a>
-      <nav class="header-actions" aria-label="主要導覽">
-        <a class="text-link" href="#lookup">網域查詢</a><a class="text-link" href="#history">查詢紀錄</a><a class="text-link" href="https://digital-clock-online.wumetax.com/">時間工作站 ↗</a>
-        <a class="text-link" href="https://wumetax.com/" target="_blank" rel="noopener">返回官網</a>
-        <a class="button button-small" href="https://wumetax.com/contact/" target="_blank" rel="noopener">網站需求諮詢</a>
-      </nav>
-    </div>
-  </header>
+  <header class="wu-top site-header" id="wu-start"><a class="wu-lock" href="https://wumetax.com/lab/" target="_blank" rel="noopener"><b>W</b><strong>WUMETAX DOMAIN</strong><em>LAB</em></a><nav class="wu-links" aria-label="網站導覽"><a href="https://wumetax.com/lab/">更多工具</a><a href="https://digital-clock-online.wumetax.com/">時間工作站</a><a href="#history">最近查詢</a></nav></header><nav class="wu-dock" aria-label="工作台快捷導覽"><a href="#lookup" aria-label="網域查詢"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14M15 15l6 6"/></svg></a><a href="#history" aria-label="最近查詢"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5m4-1v5l4 2"/></svg></a><a href="#guideTitle" aria-label="查詢說明"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M9 9a3 3 0 1 1 4 3q-1 0-1 2M12 17h.1"/></svg></a></nav>
 
   <main>
     <div class="hero-atmosphere">
     <section id="lookup" class="hero shell reveal is-visible">
       <div class="hero-copy"><div class="hero-topline"><div class="eyebrow"><span class="pulse"></span> WUMETAX LAB // DOMAIN LOOKUP</div><span class="hero-tag">RDAP + DNS</span></div>
-      <p class="display-title" lang="en">DOMAIN LOOKUP</p><h1>網域資訊，一次查清楚。</h1>
+      <p class="display-title" lang="en">DOMAIN LOOKUP</p><h1>網域 WHOIS 與 DNS 查詢</h1>
       <p class="hero-lead">輸入網域即可查詢註冊狀態、註冊商、建立與到期日期、Nameserver、DNSSEC 與常用 DNS 記錄。</p>
 
       <form id="lookupForm" class="lookup-card" novalidate>
@@ -182,13 +168,22 @@
     </div></section>
   </main>
 
-  <footer class="site-footer reveal">
-    <div class="shell footer-inner">
-      <div class="footer-brand"><img src="/assets/images/wumetax-logo.webp" alt="" /><div><strong>WUMETAX DOMAIN // 網域工作站</strong><p>網域註冊資訊、DNS 記錄與四區解析，一站掌握。</p><p>Developed by <b>Wu</b> · WUMETAX</p></div></div>
-      <div class="footer-links"><a class="footer-clock" href="https://digital-clock-online.wumetax.com/">時間工作站 ↗</a><a href="https://wumetax.com/" target="_blank" rel="noopener">官方網站</a><a href="https://wumetax.com/contact/" target="_blank" rel="noopener">聯絡我們</a></div>
-    </div>
-    <div class="shell footer-bottom">© 2022–2026 Wumetax LTD. · Domain Lookup Tool · <a href="#lookup">回到頂部 ↑</a></div>
-  </footer>
+  <footer class="wu-end"><div><a class="wu-lock" href="https://wumetax.com/lab/" target="_blank" rel="noopener"><b>W</b><strong>WUMETAX</strong><em>LAB</em></a><nav class="wu-links" aria-label="頁尾導覽"><a href="https://wumetax.com/">官方網站</a><a href="https://wumetax.com/lab/">更多工具</a><a href="https://wumetax.com/contact/">聯絡我們</a></nav></div><div><small>© 2022–2026 WUMETAX LTD.</small><span>查詢紀錄保存在目前瀏覽器</span></div></footer>
   <script src="/assets/js/app.js" defer></script>
-</body>
+<script>
+(() => {
+ const links = Array.from(document.querySelectorAll('.wu-dock a'));
+ function refresh(){
+   const visible = links.filter(a=>{
+     const el=document.getElementById(a.hash.slice(1));
+     return el && el.getClientRects().length && el.getBoundingClientRect().top < innerHeight*.45;
+   });
+   const active = visible.find(a=>a.hash===location.hash) || visible.at(-1) || links[0];
+   links.forEach(a=>a===active?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+ }
+ addEventListener('scroll',refresh,{passive:true});
+ addEventListener('hashchange',refresh);
+ refresh();
+})();
+</script></body>
 </html>

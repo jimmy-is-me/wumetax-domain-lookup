@@ -1,0 +1,48 @@
+html{scroll-padding-top:24px;scroll-padding-bottom:104px}
+body.wu-page{box-sizing:border-box;min-height:100dvh;padding-left:86px;color:#14202a;background:radial-gradient(ellipse at 78% 0%,#d8e9fa,transparent 52%),radial-gradient(ellipse at 5% 50%,#daf3e9,transparent 50%),#f4f6f6;background-attachment:fixed}
+.wu-page .wu-top,.wu-page .wu-end,.wu-page .wu-intro{box-sizing:border-box;width:min(1320px,calc(100% - 48px));margin-inline:auto;color:#14202a;font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+.wu-top,.wu-end>div,.wu-lock,.wu-links,.wu-intro{display:flex;align-items:center;gap:12px}
+.wu-page .wu-top{min-height:76px;justify-content:space-between;border-bottom:1px solid #14202a18;background:none;position:static}
+.wu-page .wu-lock,.wu-page .wu-links a{color:#14202a;text-decoration:none;font-weight:600}
+.wu-lock b{display:grid;place-items:center;width:38px;height:38px;border-radius:13px;background:#14202a;color:white;font:800 23px system-ui}
+.wu-lock strong{font-size:16px;letter-spacing:-.03em;white-space:nowrap}.wu-lock em{font:700 10px system-ui;color:#14202a;background:#a7e1ca;border-radius:7px;padding:3px 7px}
+.wu-links{flex-wrap:wrap;gap:4px}.wu-page .wu-links a{padding:10px 13px;border-radius:24px;font-size:13px}.wu-page .wu-links a:hover{background:white}
+.wu-page .wu-top .wu-links a:last-child,.wu-page .wu-action{background:#14202a;color:white;border-radius:99px;padding:11px 18px;font-size:13px;font-weight:600}
+.wu-page .wu-end{margin-block:30px 26px;padding:22px 26px;border:1px solid white;border-radius:22px;background:linear-gradient(110deg,#ffffffef,#edf9f6e6 68%,#e6f1fbe6);box-shadow:0 6px 22px #19334707,0 1px 3px #19334709}
+.wu-end>div,.wu-intro{justify-content:space-between;flex-wrap:wrap}
+.wu-end>div+div{margin-top:16px;border-top:1px solid #14202a18;padding-top:16px;color:#465964;font-size:12px}.wu-end small{font-size:inherit}.wu-end span:before{content:"";display:inline-block;width:7px;height:7px;background:#348664;border-radius:50%;margin:0 9px 1px 3px;box-shadow:0 0 0 4px #93d5bc44}
+.wu-page .wu-dock{position:fixed;left:20px;top:50%;transform:translateY(-50%);background:#14202a;border:1px solid #ffffff30;box-shadow:0 18px 38px #14202a24;border-radius:36px;padding:9px;display:flex;flex-direction:column;gap:8px;z-index:38}
+.wu-page .wu-dock a{position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;color:#fff;text-decoration:none}
+.wu-dock svg{width:21px;height:21px}
+.wu-page .wu-dock a:hover,.wu-page .wu-dock a:focus-visible,.wu-page .wu-dock a[aria-current]{background:#ffffff22;color:#a7e1ca}
+.wu-dock a[aria-current]:before{content:"";position:absolute;right:2px;background:#a7e1ca;border-radius:50%;width:5px;height:5px}
+.wu-dock a:hover:after,.wu-dock a:focus-visible:after{content:attr(aria-label);position:absolute;left:58px;background:#14202a;color:white;white-space:nowrap;padding:6px 12px;font:13px system-ui;border-radius:10px}
+.wu-intro h1{font-size:clamp(25px,3vw,36px);font-weight:700;letter-spacing:-.04em}.wu-intro p{margin-top:5px;color:#465864}
+@media(max-width:1100px){
+body.wu-page{padding:0 0 calc(88px + env(safe-area-inset-bottom))}
+.wu-page .wu-dock{left:50%;top:auto;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);flex-direction:row;padding:6px;gap:4px}
+.wu-dock a:hover:after,.wu-dock a:focus-visible:after{left:50%;transform:translateX(-50%);bottom:55px}
+.wu-dock a[aria-current]:before{right:auto;bottom:2px}}
+@media(max-width:768px){
+.wu-page .wu-top,.wu-page .wu-intro,.wu-page .wu-end{width:calc(100% - 32px)}
+.wu-page .wu-top{min-height:64px}.wu-lock{gap:7px}.wu-lock strong{font-size:14px}.wu-lock b{width:32px;height:32px;font-size:20px}
+.wu-top .wu-links a:not(:last-child){display:none}.wu-page .wu-top .wu-links a:last-child{font-size:12px;padding:9px 12px}
+.wu-page .wu-end{padding:19px 14px}.wu-end>div{flex-direction:column;gap:8px}.wu-end nav{justify-content:center}.wu-page .wu-end nav a{padding:11px 8px}.wu-end>div+div{margin-top:10px}}
+@media(max-width:420px){.wu-top em{display:none}.wu-lock strong{font-size:13px}.wu-top{gap:5px}}
+.wu-page .shell{width:min(1320px,calc(100% - 48px))}
+.wu-page .hero-atmosphere,.wu-page .capability-band{background:transparent;color:#14202a}
+.wu-page .hero-atmosphere:before,.wu-page .hero-atmosphere:after,.hero-topline,.display-title{display:none!important}
+.wu-page .hero{padding:26px 0 22px}.wu-page .hero h1{font-size:clamp(26px,3vw,36px);font-weight:700;letter-spacing:-.04em}
+.wu-page .hero-lead{color:#465864;font-size:14px;margin:6px 0}
+.wu-page .lookup-card,.wu-page .capability-inner>div,.wu-page :is(.notice-card,.info-card,.detail-card,.history-section,.status-panel){border:1px solid white;border-radius:22px;background:#ffffffdf;color:#14202a;box-shadow:0 6px 22px #19334707,0 1px 3px #19334709}
+.wu-page .lookup-card{margin-top:22px;padding:clamp(16px,2.5vw,32px);background:linear-gradient(120deg,#fff,#ebf9f6 50%,#c5e1f9)}
+.wu-page .lookup-label{color:#14202a;font-size:16px}.wu-page :is(.lookup-label span,.lookup-meta,.quick-row,.quick-row>span,.capability-inner small,.capability-inner span,.notice-card p,.notice-card a){color:#465964}
+.wu-page #domainInput{border:1px solid #14202a22;border-radius:15px;background:white;color:#14202a}
+.wu-page .lookup-button{border-radius:99px;background:#14202a;color:white}.wu-page .lookup-button:hover{background:#28465a}
+.wu-page .quick-chip,.wu-page .ghost-button,.wu-page .mini-button{background:#ffffffdd;color:#22445a;border:1px solid #14202a20;border-radius:99px}
+.wu-page .quick-chip:hover,.wu-page .ghost-button:hover{background:#d5e8ef;color:#14202a}
+.wu-page .capability-inner{padding:0;gap:14px}.wu-page .capability-inner>div{padding:18px 20px}.wu-page .capability-inner>div:last-child,.wu-page .notice-card.accent-card{background:linear-gradient(115deg,#c4e7fd,#b6e8db 78%,#ebedbc)}
+.wu-page .history-section{padding:24px;margin-top:24px}.wu-page .guide-section{padding:36px 0 6px}.wu-page .notice-card h3,.wu-page .capability-inner strong{color:#14202a}
+.wu-page .guide-heading h2{font-size:26px}.wu-page .section-kicker,.wu-page .notice-number{color:#345f68}
+@media(max-width:768px){.wu-page .shell{width:calc(100% - 32px)}.wu-page .capability-inner{grid-template-columns:1fr 1fr;gap:10px}.wu-page .capability-inner>div{padding:13px}.wu-page .lookup-row{grid-template-columns:minmax(0,1fr)}.wu-page .lookup-button{width:100%}.wu-page .quick-row{flex-wrap:wrap}.wu-page .history-section{padding:16px}}
+.wu-page .wu-top.site-header{backdrop-filter:none;box-shadow:none;z-index:auto}
